@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5">
+  <meta name="theme-color" content="#0c2a44">
+  <meta name="description" content="SILASUM — Sistem Laporan Harian Isi Hunian Lapas Kelas IIB Sumedang yang interaktif, cepat, dan mudah digunakan.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c2a44'/%3E%3Cpath d='M16 46V22l16-8 16 8v24' fill='none' stroke='%23d4a23f' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M25 46V32h14v14' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <title>SILASUM - Laporan Harian Isi Hunian</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    try {
+      const savedTheme = localStorage.getItem('silasum_theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-theme', savedTheme || (prefersDark ? 'dark' : 'light'));
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="logos" aria-hidden="true">
+          <img src="https://silasum-lpsumedang.vercel.app/logo1.png" alt="Logo Imipas" onerror="this.style.display='none'">
+          <img src="https://silasum-lpsumedang.vercel.app/logo2.png" alt="Logo Pemasyarakatan" onerror="this.style.display='none'">
+        </div>
+        <div class="brand-text">
+          <h1>SILASUM</h1>
+          <p>Sistem Laporan Harian Lapas Kelas IIB Sumedang</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="autosave-pill" id="autosave-status" aria-live="polite" title="Status penyimpanan otomatis di perangkat ini">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 6 9 17l-5-5"/>
+          </svg>
+          <span id="autosave-text">Tersimpan</span>
+        </div>
+
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Ganti tema terang atau gelap" title="Ganti tema">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Ringkasan Statistik & Indikator Kapasitas -->
+    <section class="summary-panel" aria-label="Ringkasan statistik hunian">
+      <div class="stats">
+        <div class="stat-card">
+          <span class="stat-label">Kapasitas</span>
+          <b class="stat-value" id="sk">0</b>
+          <small class="stat-sub" id="sk-sub">Daya tampung</small>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Total Penghuni</span>
+          <b class="stat-value" id="sp">0</b>
+          <small class="stat-sub" id="sp-sub">Tahanan 0 · Napi 0</small>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Tingkat Hunian</span>
+          <b class="stat-value" id="sh">0%</b>
+          <small class="stat-sub" id="sh-sub">Di dalam 0 · Luar 0</small>
+        </div>
+        <div class="stat-card is-normal" id="status-card">
+          <span class="stat-label">Status Hunian</span>
+          <b class="stat-value" id="ss">Normal</b>
+          <small class="stat-sub" id="ss-sub">Sesuai kapasitas</small>
+        </div>
+      </div>
+
+      <div class="occupancy-meter" aria-label="Meteran tingkat hunian">
+        <div class="meter-header">
+          <span id="meter-label">Rasio pemakaian kapasitas</span>
+          <span id="meter-ratio" class="meter-ratio">0 / 0 Orang</span>
+        </div>
+        <div class="meter-track" role="progressbar" id="meter-bar-wrap" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="meter-fill" id="meter-fill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigasi Langkah (Stepper) -->
+    <nav class="tabs-wrapper" aria-label="Langkah pengisian laporan">
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </nav>
+
+    <!-- Peringatan Validasi Interaktif (Klik untuk menuju bagian terkait) -->
+    <div id="warn-container" class="warn-container" role="status" aria-live="polite" hidden></div>
+
+    <!-- Workspace Utama: Form (Kiri) + Pratinjau Langsung (Kanan pada Desktop) -->
+    <div class="workspace">
+      <section class="editor-column" aria-label="Formulir pengisian laporan">
+        <!-- Toolbar Utilitas Cepat -->
+        <div class="editor-toolbar">
+          <div class="date-badge" id="active-date-label">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/>
+              <line x1="16" x2="16" y1="2" y2="6"/>
+              <line x1="8" x2="8" y1="2" y2="6"/>
+              <line x1="3" x2="21" y1="10" y2="10"/>
+            </svg>
+            <span id="header-date-text">-</span>
+          </div>
+          <div class="toolbar-btns">
+            <button type="button" class="chip-btn" id="btn-sample" title="Isi data contoh untuk mencoba pratinjau">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v3m6.36-.36-2.12 2.12M21 12h-3m.36 6.36-2.12-2.12M12 21v-3m-6.36.36 2.12-2.12M3 12h3m-.36-6.36 2.12 2.12"/>
+              </svg>
+              <span>Data Contoh</span>
+            </button>
+            <button type="button" class="chip-btn chip-btn-danger" id="reset" title="Kosongkan semua angka">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18"/>
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+              </svg>
+              <span>Kosongkan</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Form Utama -->
+        <div id="form" class="form-container"></div>
+
+        <!-- Ringkasan Validasi & Aksi Akhir (Hanya muncul di langkah terakhir) -->
+        <section id="final-actions" class="final-actions" hidden>
+          <div class="checklist-card">
+            <h2 class="section-heading">Pemeriksaan Akhir Laporan</h2>
+            <ul id="checklist" class="checklist"></ul>
+          </div>
+
+          <div class="export-card">
+            <p class="final-title">Laporan siap dibagikan atau diarsipkan</p>
+            <div class="final-grid">
+              <button type="button" id="jpg" class="btn btn-success">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" x2="12" y1="15" y2="3"/>
+                </svg>
+                <span>Unduh Gambar JPG</span>
+              </button>
+              <button type="button" id="copy-wa" class="btn btn-secondary">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                </svg>
+                <span>Salin Ringkasan WA</span>
+              </button>
+            </div>
+            <button type="button" id="save" class="btn btn-primary btn-full-save">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                <polyline points="17 21 17 13 7 13 7 21"/>
+                <polyline points="7 3 7 8 15 8"/>
+              </svg>
+              <span>Simpan ke Spreadsheet</span>
+            </button>
+            <div id="status" class="status-msg" role="status" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <!-- Navigasi Bawah Desktop -->
+        <div class="nav-buttons" id="desktop-nav">
+          <button type="button" id="prev" class="btn btn-secondary">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m15 18-6-6 6-6"/>
+            </svg>
+            <span>Kembali</span>
+          </button>
+          <span class="step-indicator" id="step-indicator">Langkah 1 dari 5</span>
+          <button type="button" id="next" class="btn btn-primary">
+            <span>Lanjutkan</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m9 18 6-6-6-6"/>
+            </svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- Panel Pratinjau Langsung (Sticky di Desktop) -->
+      <aside class="preview-column" aria-label="Pratinjau laporan gambar">
+        <div class="preview-card">
+          <div class="preview-head">
+            <div>
+              <h2>Pratinjau Laporan</h2>
+              <p>Otomatis terbarui saat Anda mengetik</p>
+            </div>
+            <button type="button" class="icon-btn icon-btn-sm" id="btn-zoom-preview" title="Perbesar pratinjau" aria-label="Perbesar pratinjau laporan">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 3 21 3 21 9"/>
+                <polyline points="9 21 3 21 3 15"/>
+                <line x1="21" x2="14" y1="3" y2="10"/>
+                <line x1="3" x2="10" y1="21" y2="14"/>
+              </svg>
+            </button>
+          </div>
+
+          <button type="button" class="preview-canvas-btn" id="preview-trigger" aria-label="Klik untuk memperbesar pratinjau JPG">
+            <canvas id="c" width="3800" height="2500"></canvas>
+            <span class="preview-hover-hint">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" x2="16.65" y1="21" y2="16.65"/>
+                <line x1="11" x2="11" y1="8" y2="14"/>
+                <line x1="8" x2="14" y1="11" y2="11"/>
+              </svg>
+              Klik untuk perbesar
+            </span>
+          </button>
+
+          <div class="preview-meta">
+            <div class="breakdown-row">
+              <span class="breakdown-label">Komposisi Tahanan vs Napi</span>
+              <span class="breakdown-val" id="comp-text">0% / 0%</span>
+            </div>
+            <div class="comp-bar" aria-hidden="true">
+              <div class="comp-tah" id="comp-tah" style="width: 0%"></div>
+              <div class="comp-nap" id="comp-nap" style="width: 0%"></div>
+            </div>
+            <div class="comp-legend">
+              <span><i class="dot dot-tah"></i>Tahanan (<b id="comp-tah-n">0</b>)</span>
+              <span><i class="dot dot-nap"></i>Narapidana (<b id="comp-nap-n">0</b>)</span>
+            </div>
+          </div>
+
+          <div class="preview-quick-actions">
+            <button type="button" class="btn btn-success btn-sm" id="jpg-quick">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" x2="12" y1="15" y2="3"/>
+              </svg>
+              <span>Unduh JPG</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="copy-wa-quick">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/>
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+              </svg>
+              <span>Salin WA</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <p class="footer-note">
+      Lapas Kelas IIB Sumedang &middot; Tertib &ndash; Agamis &ndash; Humanis &ndash; Unggul<br>
+      <span class="shortcut-hint">Tips: tekan <strong>Enter</strong> untuk lompat ke kolom berikutnya, gunakan tombol <strong>&minus; / +</strong> untuk koreksi cepat.</span>
+    </p>
+  </main>
+
+  <!-- Navigasi Bawah Khusus Mobile/Tablet -->
+  <div class="mobile-dock" id="mobile-dock" aria-label="Navigasi cepat mobile">
+    <button type="button" id="m-prev" class="btn btn-secondary btn-dock" aria-label="Langkah sebelumnya">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m15 18-6-6 6-6"/>
+      </svg>
+      <span>Kembali</span>
+    </button>
+    <button type="button" id="m-preview" class="btn btn-outline-accent btn-dock" aria-label="Buka pratinjau laporan">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+      <span>Pratinjau</span>
+    </button>
+    <button type="button" id="m-next" class="btn btn-primary btn-dock" aria-label="Langkah berikutnya">
+      <span>Lanjut</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Modal Lightbox Pratinjau Fullscreen -->
+  <div class="modal-backdrop" id="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-modal-title" hidden>
+    <div class="modal-box modal-xl">
+      <div class="modal-head">
+        <div>
+          <h3 id="preview-modal-title">Pratinjau Hasil Laporan (JPG)</h3>
+          <p class="modal-sub">Resolusi cetak 3800 &times; 2500 px</p>
+        </div>
+        <div class="modal-head-actions">
+          <button type="button" class="btn btn-success btn-sm" id="jpg-modal">Unduh JPG</button>
+          <button type="button" class="icon-btn icon-btn-sm" id="close-preview-modal" aria-label="Tutup pratinjau">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="modal-preview-body">
+        <img id="preview-modal-img" alt="Pratinjau laporan harian SILASUM">
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Reset -->
+  <div class="modal-backdrop" id="reset-modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title" hidden>
+    <div class="modal-box modal-sm">
+      <div class="modal-head">
+        <h3 id="reset-modal-title">Kosongkan Semua Angka?</h3>
+        <button type="button" class="icon-btn icon-btn-sm" id="close-reset-modal" aria-label="Tutup dialog">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <p class="modal-body-text">
+        Seluruh angka yang sudah diisi akan dihapus dari formulir dan penyimpanan sementara. <strong>Tanggal laporan</strong> akan tetap tersimpan.
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="cancel-reset">Batal</button>
+        <button type="button" class="btn btn-danger" id="confirm-reset">Ya, Kosongkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
