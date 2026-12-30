@@ -28,8 +28,11 @@ const P = [
 const steps = [
   {
     id: 'umum',
+    nav: 'Info Umum',
+    heroLead: 'Data',
+    heroAccent: 'Info Umum',
     title: 'Info umum',
-    desc: 'Atur tanggal laporan, kapasitas hunian, dan warga binaan di luar Lapas.',
+    desc: 'Atur tanggal laporan, kapasitas hunian, dan warga binaan yang berada di luar Lapas.',
     fields: [
       ['kap', 'Kapasitas', 'Daya tampung normal'],
       ['luar', 'Di luar Lapas', 'Bon / RS / sidang']
@@ -37,26 +40,38 @@ const steps = [
   },
   {
     id: 'tahanan',
+    nav: 'Tahanan',
+    heroLead: 'Register A',
+    heroAccent: 'Tahanan',
     title: 'A. Tahanan',
     desc: 'Rincian jumlah tahanan berdasarkan golongan Register A.',
     fields: A
   },
   {
     id: 'napi',
+    nav: 'Napi',
+    heroLead: 'Register B',
+    heroAccent: 'Narapidana',
     title: 'B. Narapidana',
     desc: 'Rincian jumlah narapidana berdasarkan golongan Register B.',
     fields: B
   },
   {
     id: 'pidana',
+    nav: 'Pidana',
+    heroLead: 'Rincian',
+    heroAccent: 'Tindak Pidana',
     title: 'Tindak pidana',
     desc: 'Klasifikasi penghuni berdasarkan jenis tindak pidana.',
     fields: P.map(([k, label]) => [k, label, ''])
   },
   {
     id: 'lainnya',
+    nav: 'Lainnya',
+    heroLead: 'Data',
+    heroAccent: 'Lainnya',
     title: 'Lainnya',
-    desc: 'Data jenis kelamin serta keterangan khusus WNA dan residivis.',
+    desc: 'Data jenis kelamin, WNA, residivis, pemeriksaan akhir, serta ekspor laporan.',
     fields: [
       ['lk', 'Laki-laki', 'Harus cocok dgn total'],
       ['pr', 'Perempuan', 'Harus cocok dgn total'],
@@ -143,7 +158,7 @@ function persist() {
     autosavePill.classList.remove('is-saving');
     const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
     autosaveText.textContent = `Tersimpan ${now}`;
-  }, 320);
+  }, 300);
 }
 
 // Toast helper
@@ -166,7 +181,7 @@ function showToast(message, type = 'info') {
   }, 2900);
 }
 
-// Theme toggle
+// Theme toggle (default light mode matching reference)
 $('theme-toggle').onclick = () => {
   const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
   const next = cur === 'dark' ? 'light' : 'dark';
@@ -175,6 +190,27 @@ $('theme-toggle').onclick = () => {
     localStorage.setItem(THEME_KEY, next);
   } catch (e) {}
 };
+
+// Build navigation (Beranda + 5 steps)
+const navItems = [
+  { key: 'home', label: 'Beranda' },
+  ...steps.map((s, idx) => ({ key: String(idx), label: s.nav, stepIdx: idx }))
+];
+
+const topNav = $('top-nav');
+const mobileNavStrip = $('mobile-nav-strip');
+
+function renderNavButtons(container) {
+  container.innerHTML = navItems
+    .map(
+      item =>
+        `<button type="button" class="nav-link" data-route="${item.key}">${item.label}<span class="nav-link-dot" data-dot="${item.key}" hidden></span></button>`
+    )
+    .join('');
+}
+
+renderNavButtons(topNav);
+renderNavButtons(mobileNavStrip);
 
 // Build dynamic form
 const form = $('form');
@@ -222,7 +258,7 @@ form.innerHTML = steps
     return `
       <fieldset data-step-index="${i}">
         <div class="fieldset-head">
-          <div class="fieldset-title-group">
+          <div>
             <h2 class="fieldset-title">${i + 1}. ${s.title}</h2>
             <p class="fieldset-desc">${s.desc}</p>
           </div>
@@ -234,8 +270,8 @@ form.innerHTML = steps
   })
   .join('');
 
+const sets = [...form.children];
 const inputs = [...form.querySelectorAll('input')];
-const dateInput = $('f-tgl');
 const quickDateBtns = [...form.querySelectorAll('[data-set-date]')];
 
 function syncQuickDateButtons() {
@@ -258,12 +294,12 @@ function setFieldValue(key, rawVal) {
   }
 }
 
+let activeView = 'home'; // 'home' or 0..4
+
 inputs.forEach((inp, idx) => {
   inp.value = data[inp.dataset.k] ?? '';
   inp.addEventListener('focus', () => {
-    if (inp.type === 'number' && inp.value !== '') {
-      inp.select();
-    }
+    if (inp.type === 'number' && inp.value !== '') inp.select();
   });
   inp.addEventListener('input', () => {
     if (inp.type === 'number' && inp.value !== '') {
@@ -280,12 +316,11 @@ inputs.forEach((inp, idx) => {
       e.preventDefault();
       const nextInp = inputs[idx + 1];
       if (nextInp) {
-        const nextSet = nextInp.closest('fieldset');
-        const nextStepIdx = Number(nextSet.dataset.stepIndex);
-        if (nextStepIdx !== step) show(nextStepIdx);
-        setTimeout(() => nextInp.focus(), 20);
-      } else if (step < steps.length - 1) {
-        show(step + 1);
+        const nextStepIdx = Number(nextInp.closest('fieldset').dataset.stepIndex);
+        if (activeView !== nextStepIdx) navigate(nextStepIdx, false);
+        setTimeout(() => nextInp.focus(), 25);
+      } else if (typeof activeView === 'number' && activeView < steps.length - 1) {
+        navigate(activeView + 1);
       }
     }
   });
@@ -303,7 +338,7 @@ quickDateBtns.forEach(btn => {
   });
 });
 
-// Tactile − / + stepper buttons with press-and-hold repeat
+// Tactile − / + stepper with hold-to-repeat
 let holdTimer = null;
 let holdInterval = null;
 
@@ -439,55 +474,93 @@ function drawFallbackBackground() {
   x.restore();
 }
 
-// Navigation & step references
-const sets = [...form.children];
-const tabs = $('tabs');
-const prev = $('prev');
-const next = $('next');
-const mPrev = $('m-prev');
-const mNext = $('m-next');
-const finalActions = $('final-actions');
+// Navigation controller (moves single live canvas cleanly between Beranda & Sidebar)
+const viewHome = $('view-home');
+const viewForm = $('view-form');
+const homeCanvasSlot = $('home-canvas-slot');
+const sideCanvasSlot = $('side-canvas-slot');
+const heroBadge = $('hero-badge');
+const heroTitle = $('hero-title');
+const heroDesc = $('hero-desc');
 const progressFill = $('progress-fill');
 const stepIndicator = $('step-indicator');
-let step = 0;
+const prevBtn = $('prev');
+const nextBtn = $('next');
+const finalActions = $('final-actions');
 
-tabs.innerHTML = steps
-  .map(
-    (s, i) => `
-    <button type="button" class="tab-btn" role="tab" data-i="${i}" aria-selected="${i === 0}">
-      <span class="tab-num" data-tab-num="${i}">${i + 1}</span>
-      <span>${s.title}</span>
-      <span class="tab-count" data-tab-count="${i}" hidden>0</span>
-    </button>`
-  )
-  .join('');
+function navigate(route, scrollTop = true) {
+  activeView = route === 'home' ? 'home' : Math.max(0, Math.min(steps.length - 1, Number(route)));
+  const isHome = activeView === 'home';
 
-function show(i) {
-  step = Math.max(0, Math.min(steps.length - 1, i));
-  sets.forEach((f, j) => {
-    f.hidden = j !== step;
-  });
-  [...tabs.children].forEach((b, j) => {
-    const active = j === step;
-    b.setAttribute('aria-selected', active ? 'true' : 'false');
-    if (active) {
-      b.setAttribute('aria-current', 'step');
-      b.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    } else {
-      b.removeAttribute('aria-current');
+  viewHome.hidden = !isHome;
+  viewForm.hidden = isHome;
+
+  // Move single canvas to active slot
+  if (isHome) {
+    if (cv.parentElement !== homeCanvasSlot) homeCanvasSlot.appendChild(cv);
+    heroBadge.textContent = 'LAPORAN HARIAN';
+    heroTitle.innerHTML = 'Laporan <span class="text-emerald">Isi Hunian</span>';
+    heroDesc.textContent =
+      'Pantau dan kelola data harian warga binaan secara realtime di Lapas Kelas IIB Sumedang untuk pelaporan yang cepat dan akurat.';
+  } else {
+    if (cv.parentElement !== sideCanvasSlot) sideCanvasSlot.appendChild(cv);
+    const s = steps[activeView];
+    heroBadge.textContent = `LANGKAH ${activeView + 1} DARI ${steps.length}`;
+    heroTitle.innerHTML = `${s.heroLead} <span class="text-emerald">${s.heroAccent}</span>`;
+    heroDesc.textContent = s.desc;
+
+    sets.forEach((f, j) => {
+      f.hidden = j !== activeView;
+    });
+    progressFill.style.width = ((activeView + 1) / steps.length) * 100 + '%';
+    stepIndicator.textContent = `Langkah ${activeView + 1} dari ${steps.length}`;
+    prevBtn.textContent = activeView === 0 ? '← Beranda' : '← Kembali';
+    nextBtn.disabled = activeView === steps.length - 1;
+    finalActions.hidden = activeView !== steps.length - 1;
+  }
+
+  // Highlight active nav links on desktop & mobile strips
+  const routeStr = String(activeView);
+  document.querySelectorAll('.nav-link').forEach(btn => {
+    const active = btn.dataset.route === routeStr;
+    btn.classList.toggle('is-active', active);
+    if (active && btn.closest('#mobile-nav-strip')) {
+      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }
   });
-  progressFill.style.width = ((step + 1) / steps.length) * 100 + '%';
-  stepIndicator.textContent = `Langkah ${step + 1} dari ${steps.length}`;
-  prev.disabled = !step;
-  mPrev.disabled = !step;
-  next.disabled = step === steps.length - 1;
-  mNext.disabled = step === steps.length - 1;
-  finalActions.hidden = step !== steps.length - 1;
+
+  if (scrollTop) window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+document.addEventListener('click', e => {
+  const navTrigger = e.target.closest('[data-route]');
+  if (navTrigger) {
+    navigate(navTrigger.dataset.route);
+    return;
+  }
+  const cardNav = e.target.closest('[data-nav]');
+  if (cardNav) {
+    navigate(Number(cardNav.dataset.nav));
+    return;
+  }
+  const jump = e.target.closest('[data-jump-step]');
+  if (jump) {
+    jumpToField(Number(jump.dataset.jumpStep), jump.dataset.jumpField);
+  }
+});
+
+$('brand-home').onclick = () => navigate('home');
+$('back-to-home').onclick = () => navigate('home');
+prevBtn.onclick = () => {
+  if (activeView === 0) navigate('home');
+  else navigate(activeView - 1);
+};
+nextBtn.onclick = () => {
+  if (typeof activeView === 'number' && activeView < steps.length - 1) navigate(activeView + 1);
+};
+
 function jumpToField(stepIdx, fieldKey) {
-  show(stepIdx);
+  navigate(stepIdx, false);
   setTimeout(() => {
     const wrap = form.querySelector(`[data-field-wrap="${fieldKey}"]`);
     const inp = form.querySelector(`input[data-k="${fieldKey}"]`);
@@ -500,14 +573,6 @@ function jumpToField(stepIdx, fieldKey) {
     if (inp) inp.focus();
   }, 60);
 }
-
-tabs.addEventListener('click', e => {
-  const btn = e.target.closest('[data-i]');
-  if (btn) show(Number(btn.dataset.i));
-});
-
-prev.onclick = mPrev.onclick = () => show(step - 1);
-next.onclick = mNext.onclick = () => show(step + 1);
 
 function computeMetrics() {
   const tah = sum(A);
@@ -652,55 +717,73 @@ function draw() {
   text('Lapas Kelas IIB Sumedang', 950, 1173, 24, GREY, true, 'center');
   text('Tertib - Agamis - Humanis - Unggul', 950, 1207, 24, GREY, false, 'center');
 
-  // Update Summary Stats & Occupancy Meter
-  $('sk').textContent = fmt(m.kap);
-  $('sk-sub').textContent = m.kap
-    ? m.tot <= m.kap
-      ? `Sisa ${fmt(m.kap - m.tot)} slot`
-      : `Lebih ${fmt(m.tot - m.kap)} orang`
-    : 'Daya tampung belum diisi';
-
-  $('sp').textContent = fmt(m.tot);
-  $('sp-sub').textContent = `Tahanan ${fmt(m.tah)} · Napi ${fmt(m.nap)}`;
-
-  $('sh').textContent = `${m.hp}%`;
-  $('sh-sub').textContent = `Di dalam ${fmt(m.dalam)} · Luar ${fmt(m.luar)}`;
-
-  $('header-date-text').textContent = formatLongDate(data.tgl);
-
-  const statusCard = $('status-card');
+  // Update Home Hub Cards
   const isOver = m.hp > 100;
   const isNear = m.hp >= 90 && m.hp <= 100;
-  statusCard.classList.toggle('is-over', isOver);
-  statusCard.classList.toggle('is-warn', isNear);
-  statusCard.classList.toggle('is-normal', !isOver && !isNear);
+  const tahPct = m.tot ? Math.round((m.tah / m.tot) * 100) : 0;
+  const napPct = m.tot ? 100 - tahPct : 0;
 
-  if (isOver) {
-    $('ss').textContent = 'Over';
-    $('ss-sub').textContent = `+${m.over}% di atas kapasitas`;
-  } else if (isNear) {
-    $('ss').textContent = 'Hampir Penuh';
-    $('ss-sub').textContent = 'Mendekati batas kapasitas';
-  } else {
-    $('ss').textContent = 'Normal';
-    $('ss-sub').textContent = m.kap ? 'Sesuai kapasitas' : 'Menunggu data';
-  }
+  $('home-date-text').textContent = formatLongDate(data.tgl);
+  $('card-kap-val').textContent = fmt(m.kap);
+  $('card-kap-sub').textContent = m.kap
+    ? m.tot <= m.kap
+      ? `Tersisa ${fmt(m.kap - m.tot)} slot dari daya tampung`
+      : `Over ${fmt(m.tot - m.kap)} orang (+${m.over}%) dari kapasitas`
+    : 'Daya tampung normal & di luar Lapas';
 
+  const kapBadge = $('card-kap-badge');
+  kapBadge.className = `live-badge ${isOver ? 'is-over' : isNear ? 'is-warn' : 'is-ok'}`;
+  kapBadge.innerHTML = `<span class="badge-dot"></span>${isOver ? 'OVER' : isNear ? 'PENUH' : 'NORMAL'}`;
+
+  $('card-tot-val').textContent = fmt(m.tot);
+  $('card-tot-sub').textContent = `Di dalam ${fmt(m.dalam)} · Di luar ${fmt(m.luar)} orang`;
+  const totBadge = $('card-tot-badge');
+  totBadge.textContent = `${m.hp}%`;
+  totBadge.className = `live-badge ${isOver ? 'is-over' : isNear ? 'is-warn' : 'is-neutral'}`;
+
+  $('card-tah-sub').textContent = `Total ${fmt(m.tah)} orang · Golongan A.I – A.V`;
+  $('card-tah-badge').innerHTML = m.tah
+    ? `<span class="badge-dot"></span>${fmt(m.tah)} ORG`
+    : '<span class="badge-dot"></span>LIVE';
+
+  $('card-nap-sub').textContent = `Total ${fmt(m.nap)} orang · Golongan BI – MT.`;
+  $('card-nap-badge').innerHTML = m.nap
+    ? `<span class="badge-dot"></span>${fmt(m.nap)} ORG`
+    : '<span class="badge-dot"></span>LIVE';
+
+  // Meter card
   const meterFill = $('meter-fill');
   meterFill.style.width = Math.min(100, m.hp) + '%';
   meterFill.classList.toggle('is-over', isOver);
   meterFill.classList.toggle('is-warn', isNear);
   $('meter-ratio').textContent = `${fmt(m.tot)} / ${fmt(m.kap)} Orang (${m.hp}%)`;
   $('meter-bar-wrap').setAttribute('aria-valuenow', String(Math.min(100, m.hp)));
+  $('meter-comp-text').textContent = `Tahanan ${tahPct}% (${fmt(m.tah)}) · Narapidana ${napPct}% (${fmt(m.nap)})`;
+  $('meter-over-text').textContent = isOver
+    ? `Over kapasitas +${m.over}%`
+    : isNear
+      ? 'Status: Hampir Penuh'
+      : 'Status: Normal';
 
-  // Composition bar in preview
-  const tahPct = m.tot ? Math.round((m.tah / m.tot) * 100) : 0;
-  const napPct = m.tot ? 100 - tahPct : 0;
-  $('comp-tah').style.width = tahPct + '%';
-  $('comp-nap').style.width = napPct + '%';
-  $('comp-text').textContent = `${tahPct}% / ${napPct}%`;
-  $('comp-tah-n').textContent = fmt(m.tah);
-  $('comp-nap-n').textContent = fmt(m.nap);
+  // Menu lainnya badges
+  $('card-pid-sub').textContent = `8 kategori · Terisi ${fmt(m.pidTot)} orang`;
+  const pidBadge = $('card-pid-badge');
+  pidBadge.textContent = `${fmt(m.pidTot)} / ${fmt(m.tot)}`;
+  pidBadge.className = `live-badge ${
+    m.tot > 0 && m.pidTot === m.tot ? 'is-ok' : m.pidTot > 0 ? 'is-warn' : 'is-neutral'
+  }`;
+
+  $('card-lain-sub').textContent = `L ${fmt(m.lk)} · P ${fmt(m.pr)} · WNA ${fmt(n('wna'))} · Res ${fmt(n('res'))}`;
+  const lainBadge = $('card-lain-badge');
+  lainBadge.textContent = m.tot > 0 && m.genderTot === m.tot ? 'COCOK' : `${fmt(m.genderTot)} / ${fmt(m.tot)}`;
+  lainBadge.className = `live-badge ${
+    m.tot > 0 && m.genderTot === m.tot ? 'is-ok' : m.genderTot > 0 ? 'is-warn' : 'is-neutral'
+  }`;
+
+  // Sidebar mini stats
+  $('ms-kap').textContent = fmt(m.kap);
+  $('ms-tot').textContent = fmt(m.tot);
+  $('ms-hp').textContent = `${m.hp}%`;
 
   // Per-step subtotal pills & helper bars
   const subUmum = $('subtotal-umum');
@@ -718,61 +801,46 @@ function draw() {
   const subPid = $('subtotal-pidana');
   subPid.hidden = false;
   subPid.textContent = `Total: ${fmt(m.pidTot)} / ${fmt(m.tot)}`;
-  subPid.classList.toggle('is-match', m.tot > 0 && m.pidTot === m.tot);
   subPid.classList.toggle('is-mismatch', m.pidTot > 0 && m.pidTot !== m.tot);
 
   const helperPid = $('helper-pidana');
   if (m.tot === 0 && m.pidTot === 0) {
     helperPid.className = 'step-helper-bar';
-    helperPid.innerHTML = '<span>Isi jumlah tahanan &amp; narapidana terlebih dahulu untuk mencocokkan total tindak pidana.</span>';
+    helperPid.innerHTML = 'Isi jumlah Tahanan &amp; Narapidana terlebih dahulu untuk mencocokkan total tindak pidana.';
   } else if (m.pidTot === m.tot) {
     helperPid.className = 'step-helper-bar is-ok';
-    helperPid.innerHTML = `<span><strong>Cocok!</strong> Total tindak pidana (${fmt(m.pidTot)}) sama dengan total penghuni (${fmt(m.tot)}).</span>`;
+    helperPid.innerHTML = `<strong>Cocok!</strong> Total tindak pidana (${fmt(m.pidTot)}) sama dengan total penghuni (${fmt(m.tot)}).`;
   } else {
     const diff = m.tot - m.pidTot;
     helperPid.className = 'step-helper-bar is-warn';
-    helperPid.innerHTML = `<span>Selisih tindak pidana: <strong>${diff > 0 ? 'Kurang ' + fmt(diff) : 'Lebih ' + fmt(Math.abs(diff))} orang</strong> dari total penghuni (${fmt(m.tot)}).</span>`;
+    helperPid.innerHTML = `Selisih tindak pidana: <strong>${diff > 0 ? 'Kurang ' + fmt(diff) : 'Lebih ' + fmt(Math.abs(diff))} orang</strong> dari total penghuni (${fmt(m.tot)}).`;
   }
 
   const subLain = $('subtotal-lainnya');
   subLain.hidden = false;
   subLain.textContent = `L + P: ${fmt(m.genderTot)} / ${fmt(m.tot)}`;
-  subLain.classList.toggle('is-match', m.tot > 0 && m.genderTot === m.tot);
   subLain.classList.toggle('is-mismatch', m.genderTot > 0 && m.genderTot !== m.tot);
 
   const helperLain = $('helper-lainnya');
   if (m.tot === 0 && m.genderTot === 0) {
     helperLain.className = 'step-helper-bar';
-    helperLain.innerHTML = '<span>Pastikan penjumlahan <strong>Laki-laki + Perempuan</strong> sama dengan total penghuni.</span>';
+    helperLain.innerHTML = 'Pastikan penjumlahan <strong>Laki-laki + Perempuan</strong> sama dengan total penghuni.';
   } else if (m.genderTot === m.tot) {
     helperLain.className = 'step-helper-bar is-ok';
-    helperLain.innerHTML = `<span><strong>Cocok!</strong> Laki-laki (${fmt(m.lk)}) + Perempuan (${fmt(m.pr)}) = ${fmt(m.genderTot)} Orang.</span>`;
+    helperLain.innerHTML = `<strong>Cocok!</strong> Laki-laki (${fmt(m.lk)}) + Perempuan (${fmt(m.pr)}) = ${fmt(m.genderTot)} Orang.`;
   } else {
     const diff = m.tot - m.genderTot;
     helperLain.className = 'step-helper-bar is-warn';
-    helperLain.innerHTML = `<span>Selisih jenis kelamin: <strong>${diff > 0 ? 'Kurang ' + fmt(diff) : 'Lebih ' + fmt(Math.abs(diff))} orang</strong> dari total penghuni (${fmt(m.tot)}).</span>`;
+    helperLain.innerHTML = `Selisih jenis kelamin: <strong>${diff > 0 ? 'Kurang ' + fmt(diff) : 'Lebih ' + fmt(Math.abs(diff))} orang</strong> dari total penghuni (${fmt(m.tot)}).`;
   }
 
-  // Stepper tab status indicators
-  const tabTotals = [m.kap || m.luar, m.tah, m.nap, m.pidTot, m.genderTot || n('wna') || n('res')];
+  // Warnings & nav amber dot indicators
   const issues = getValidations(m);
-  const issueSteps = new Set(issues.map(it => it.stepIdx));
-
-  steps.forEach((s, i) => {
-    const btn = tabs.children[i];
-    const numEl = btn.querySelector(`[data-tab-num="${i}"]`);
-    const countEl = btn.querySelector(`[data-tab-count="${i}"]`);
-    const filled = tabTotals[i] > 0;
-    const hasIssue = issueSteps.has(i);
-    btn.classList.toggle('is-filled', filled && !hasIssue);
-    btn.classList.toggle('has-issue', hasIssue);
-    numEl.textContent = filled && !hasIssue && i !== step ? '✓' : String(i + 1);
-    const showBadge = i >= 1 && i <= 3 && tabTotals[i] > 0;
-    countEl.hidden = !showBadge;
-    if (showBadge) countEl.textContent = fmt(tabTotals[i]);
+  const issueSteps = new Set(issues.map(it => String(it.stepIdx)));
+  document.querySelectorAll('[data-dot]').forEach(dot => {
+    dot.hidden = !issueSteps.has(dot.dataset.dot);
   });
 
-  // Actionable warnings banner
   const warnContainer = $('warn-container');
   if (issues.length === 0) {
     warnContainer.hidden = true;
@@ -796,7 +864,7 @@ function draw() {
       .join('');
   }
 
-  // Final step verification checklist
+  // Final checklist
   const checks = [
     {
       ok: m.kap > 0,
@@ -821,7 +889,7 @@ function draw() {
       text:
         m.tot > 0 && m.pidTot === m.tot
           ? 'Rincian tindak pidana cocok dengan total penghuni'
-          : `Tindak pidana (${fmt(m.pidTot)}) belum cocok dengan penghuni (${fmt(m.tot)})`,
+          : `Tindak pidana (${fmt(m.pidTot)}) belum cocok (${fmt(m.tot)})`,
       stepIdx: 3,
       field: 'um'
     },
@@ -855,7 +923,6 @@ function draw() {
     )
     .join('');
 
-  // Keep lightbox image synced if open
   if (!$('preview-modal').hidden) {
     try {
       $('preview-modal-img').src = cv.toDataURL('image/jpeg', 0.85);
@@ -863,13 +930,7 @@ function draw() {
   }
 }
 
-document.addEventListener('click', e => {
-  const jump = e.target.closest('[data-jump-step]');
-  if (!jump) return;
-  jumpToField(Number(jump.dataset.jumpStep), jump.dataset.jumpField);
-});
-
-// Download JPG handler
+// Download JPG
 function downloadJPG() {
   draw();
   try {
@@ -893,15 +954,15 @@ function downloadJPG() {
       0.92
     );
   } catch (err) {
-    showToast('Ekspor gambar terblokir CORS. Pastikan logo/bg.jpg mengizinkan akses atau jalankan lewat server.', 'error');
+    showToast('Ekspor gambar terblokir CORS. Pastikan logo/bg.jpg mengizinkan akses.', 'error');
   }
 }
 
-['jpg', 'jpg-quick', 'jpg-modal'].forEach(id => {
+['jpg', 'jpg-quick', 'jpg-home', 'jpg-modal'].forEach(id => {
   $(id).onclick = downloadJPG;
 });
 
-// Copy WhatsApp summary text
+// Copy WhatsApp summary
 function buildWhatsAppText() {
   const m = computeMetrics();
   return [
@@ -944,9 +1005,9 @@ async function copyWhatsApp() {
       document.execCommand('copy');
       ta.remove();
     }
-    showToast('Ringkasan siap ditempel ke WhatsApp!', 'success');
+    showToast('Ringkasan laporan siap ditempel ke WhatsApp!', 'success');
   } catch (e) {
-    showToast('Gagal menyalin teks. Coba izinkan akses clipboard.', 'error');
+    showToast('Gagal menyalin teks. Izinkan akses clipboard.', 'error');
   }
 }
 
@@ -961,7 +1022,7 @@ function openPreviewModal() {
   try {
     $('preview-modal-img').src = cv.toDataURL('image/jpeg', 0.88);
   } catch (e) {
-    showToast('Pratinjau gambar resolusi penuh tidak dapat ditampilkan karena batas keamanan CORS gambar.', 'warn');
+    showToast('Pratinjau resolusi penuh diblokir oleh kebijakan CORS gambar.', 'warn');
     return;
   }
   previewModal.hidden = false;
@@ -973,7 +1034,7 @@ function closePreviewModal() {
   document.body.style.overflow = '';
 }
 
-['preview-trigger', 'btn-zoom-preview', 'm-preview'].forEach(id => {
+['home-open-preview', 'home-canvas-btn', 'btn-zoom-home', 'side-canvas-btn', 'btn-zoom-preview'].forEach(id => {
   $(id).onclick = openPreviewModal;
 });
 $('close-preview-modal').onclick = closePreviewModal;
@@ -992,7 +1053,7 @@ function closeResetModal() {
   document.body.style.overflow = '';
 }
 
-$('reset').onclick = openResetModal;
+$('home-reset-btn').onclick = openResetModal;
 $('close-reset-modal').onclick = closeResetModal;
 $('cancel-reset').onclick = closeResetModal;
 resetModal.addEventListener('click', e => {
@@ -1012,15 +1073,15 @@ $('confirm-reset').onclick = () => {
   showToast('Semua angka laporan telah dikosongkan.', 'info');
 };
 
-// Load sample demo data
-$('btn-sample').onclick = () => {
+// Load sample data
+$('home-sample-btn').onclick = () => {
   Object.entries(SAMPLE_DATA).forEach(([k, v]) => setFieldValue(k, v));
   persist();
   draw();
-  showToast('Data contoh berhasil dimuat. Silakan lihat pratinjau!', 'success');
+  showToast('Data contoh dimuat! Semua kartu dan pratinjau terbarui.', 'success');
 };
 
-// Keyboard Escape to close modals
+// Keyboard Escape closes modals
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (!previewModal.hidden) closePreviewModal();
@@ -1033,10 +1094,10 @@ const SCRIPT_URL = '';
 const saveBtn = $('save');
 const statusEl = $('status');
 
-saveBtn.onclick = async () => {
+async function saveToSpreadsheet() {
   if (!SCRIPT_URL) {
     statusEl.className = 'status-msg is-error';
-    statusEl.textContent = 'SCRIPT_URL di app.js belum diisi. Silakan masukkan URL Web App Apps Script Anda.';
+    statusEl.textContent = 'SCRIPT_URL di app.js belum diisi. Masukkan URL Web App Apps Script Anda.';
     showToast('SCRIPT_URL di app.js belum diisi.', 'warn');
     return;
   }
@@ -1055,8 +1116,14 @@ saveBtn.onclick = async () => {
     showToast('Gagal menyimpan ke Spreadsheet.', 'error');
   }
   saveBtn.disabled = false;
+}
+
+saveBtn.onclick = saveToSpreadsheet;
+$('home-save-sheet').onclick = () => {
+  navigate(4);
+  saveToSpreadsheet();
 };
 
-// Init
-show(0);
+// Init on Beranda (matching reference screenshot)
+navigate('home', false);
 draw();
